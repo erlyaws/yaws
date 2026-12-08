@@ -2752,6 +2752,10 @@ http_recv_request(CliSock, SSL) ->
             bad_request;
         {error, closed} ->
             closed;
+        %% The socket may already be closed by yaws_server (e.g. max
+        %% connections reached) before we get to read from it.
+        {error, einval} ->
+            closed;
         {error, timeout} ->
             closed;
         {error, etimedout} ->
@@ -2922,6 +2926,10 @@ http_collect_headers(CliSock, Req, H, SSL, Count) when Count < 1000 ->
             http_collect_headers(CliSock, Req,
                                  H#headers{other=[OtherHdr|H#headers.other]},
                                  SSL, Count+1);
+        {error, closed} ->
+            exit(normal);
+        {error, einval} ->
+            exit(normal);
         Err ->
             error_logger:format("Unhandled reply from yaws:do_recv(): ~p~n", [Err]),
             exit(normal)

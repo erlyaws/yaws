@@ -9,7 +9,8 @@
 all() ->
     [
      max_connections,
-     max_connections_after_reconfig
+     max_connections_after_reconfig,
+     max_connections_reject_under_load
     ].
 
 groups() ->
@@ -100,6 +101,49 @@ max_connections_after_reconfig(Config) ->
     ?assertMatch({ok, {{_,204,_}, _, _}}, testsuite:http_get(Url, [ConnHdr])),
 
     ?assertEqual(ok, yaws_api:setconf(GC, Groups0)),
+    ok.
+
+%% When max_connections is reached, yaws_server closes the accepted socket
+%% while the acceptor reads from it. The read then returns {error, closed}
+%% or, if the close lands during the read, {error, einval}. Neither must be
+%% logged as an unhandled reply. The window is small, so flood the server.
+max_connections_reject_under_load(Config) ->
+    Port = testsuite:get_yaws_port(1, Config),
+
+    %% Use up both allowed connections, so every other one is rejected.
+    {ok, _} = gen_tcp:connect("127.0.0.1", Port, []),
+    {ok, _} = gen_tcp:connect("127.0.0.1", Port, []),
+    ?assertEqual(ok, wait_for_connections(Port, 2, 50)),
+
+    ok = logger:add_handler(?FUNCTION_NAME, ?MODULE, #{config => self()}),
+    Client = fun() ->
+                     {ok, S} = gen_tcp:connect("127.0.0.1", Port,
+                                               [{active, false}]),
+                     gen_tcp:send(S, "GET / HTTP/1.1\r\nHost: x\r\n\r\n"),
+                     gen_tcp:recv(S, 0, 2000),
+                     gen_tcp:close(S)
+             end,
+    %% Run 100 clients in parallel, each opening 200 connections.
+    Worker  = fun() -> [Client() || _ <- lists:seq(1, 200)] end,
+    Workers = [spawn_monitor(Worker) || _ <- lists:seq(1, 100)],
+
+    %% Wait for all of them to finish.
+    WaitFor = fun({_Pid, Ref}) ->
+                      receive {'DOWN', Ref, process, _, _} -> ok end
+              end,
+    lists:foreach(WaitFor, Workers),
+    timer:sleep(500),
+    ok = logger:remove_handler(?FUNCTION_NAME),
+
+    receive {unhandled_reply, Err} -> ct:fail({unhandled_reply, Err})
+    after 0 -> ok
+    end.
+
+%% logger handler callback: report "Unhandled reply" errors to the test.
+log(#{msg := {report, #{format := "Unhandled reply" ++ _, args := Args}}},
+    #{config := Pid}) ->
+    Pid ! {unhandled_reply, Args};
+log(_Event, _Config) ->
     ok.
 
 wait_for_connections(Port, Expected, 0) ->
