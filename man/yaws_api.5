@@ -226,8 +226,8 @@ or if an error occurred, it returns [].
 .TP
 \fBparse_cookie(Str)\fR
 This function parses the value of \fBCookie\fR header, following the RFC6265. It
-returns a list of \fI#cookie{}\fR records. If no cookie was found or if an error
-occurred, it returns [].
+returns a list of \fI#cookie{}\fR records. Invalid cookies are dropped. If no
+valid cookie was found, it returns [].
 
 \fI#cookie{}\fR record is defined in \fIyaws_api.hrl\fR:
 \fI

@@ -213,6 +213,25 @@ parse_invalid_set_cookies(_Config) ->
 parse_invalid_cookies(_Config) ->
     ?assertEqual([], yaws_api:parse_cookie("name=value [quoted]")),
     ?assertEqual([], yaws_api:parse_cookie("name1=value1 name2=value2")),
+    ?assertEqual([], yaws_api:parse_cookie("name1 name2")),
+    ?assertEqual([], yaws_api:parse_cookie("=value")),
+
+    %% An invalid cookie is dropped, the other ones are kept
+    Expected = [#cookie{key="a", value="b"}, #cookie{key="f", value="g"}],
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; c=d e; f=g")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("c=d e; a=b; f=g")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; f=g; c=d e")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; c d; f=g")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; c=\"d\" e; f=g")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; =d; f=g")),
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b;; f=g")),
+    %% ... up to the next semicolon
+    ?assertEqual(Expected, yaws_api:parse_cookie("a=b; c=d e, h=i; f=g")),
+
+    Cookies = ["a=b; c=d e; f=g"],
+    ?assertEqual("b", yaws_api:find_cookie_val("a", Cookies)),
+    ?assertEqual([],  yaws_api:find_cookie_val("c", Cookies)),
+    ?assertEqual("g", yaws_api:find_cookie_val("f", Cookies)),
     ok.
 
 format_cookies(_Config) ->

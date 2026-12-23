@@ -2273,6 +2273,9 @@ deepmember(C, <<_,Cs/binary>>) ->
 %% NOTE: To be backward compatible with RFCs, comma is considered as a cookie
 %% separator, like semicolon.
 %%
+%% NOTE: An invalid cookie-pair is dropped up to the next semicolon. It has no
+%% effect on the other cookies of the header.
+%%
 parse_set_cookie(Str) ->
     parse_set_cookie(Str, []).
 
@@ -2456,8 +2459,8 @@ parse_cookie([], Cookies) ->
     lists:reverse(Cookies);
 parse_cookie(Str, Cookies) ->
     case parse_cookie_key(Str, []) of
-        {[], _}   -> [];
-        {K, Rest} -> parse_cookie(yaws:to_lower(K), skip_space(Rest), Cookies)
+        {[], Rest} -> skip_invalid_cookie(Rest, Cookies);
+        {K, Rest}  -> parse_cookie(yaws:to_lower(K), skip_space(Rest), Cookies)
     end.
 
 parse_cookie(Key, [], Cookies) ->
@@ -2469,15 +2472,21 @@ parse_cookie(Key, [$=|Str], Cookies) ->
         [$;|Rest1] -> parse_cookie(skip_space(Rest1), [C|Cookies]);
         [$,|Rest1] -> parse_cookie(skip_space(Rest1), [C|Cookies]);
         []         -> lists:reverse([C|Cookies]);
-        _          -> []
+        Rest1      -> skip_invalid_cookie(Rest1, Cookies)
     end;
 parse_cookie(Key, [$;|Str], Cookies) ->
     parse_cookie(skip_space(Str), [#cookie{key=Key}|Cookies]);
 parse_cookie(Key, [$,|Str], Cookies) ->
     parse_cookie(skip_space(Str), [#cookie{key=Key}|Cookies]);
-parse_cookie(_, _, _) ->
-    [].
+parse_cookie(_, Str, Cookies) ->
+    skip_invalid_cookie(Str, Cookies).
 
+skip_invalid_cookie([$;|Rest], Cookies) ->
+    parse_cookie(skip_space(Rest), Cookies);
+skip_invalid_cookie([_|Rest], Cookies) ->
+    skip_invalid_cookie(Rest, Cookies);
+skip_invalid_cookie([], Cookies) ->
+    lists:reverse(Cookies).
 
 
 %%
