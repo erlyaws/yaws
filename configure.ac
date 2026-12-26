@@ -497,7 +497,7 @@ AC_CONFIG_FILES([
 
         test/Makefile
         test/${PACKAGE_NAME}.coverspec
-        test/testsuite.hrl
+        test/testsuite_paths.hrl
 
         applications/chat/Makefile
         applications/chat/src/Makefile

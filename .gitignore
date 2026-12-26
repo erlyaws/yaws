@@ -45,7 +45,8 @@ test/*/temp
 test/analyze_coverdata.escript
 test/cover_to_html.sh
 test/run_common_test
-test/testsuite.hrl
+test/testsuite_paths.hrl
+/.ct-work/
 test/yaws.coverspec
 www/yaws.pdf
 www/yaws.ps

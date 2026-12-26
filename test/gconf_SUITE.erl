@@ -52,9 +52,7 @@ end_per_testcase(_Test, _Config) ->
 
 %%====================================================================
 setup_default_gconf(_Config) ->
-    YawsDir = real_dir_path(yaws_dir()),
-    EbinDir = filename:join(YawsDir, "examples/ebin"),
-    IncDir  = filename:join(YawsDir, "examples/include"),
+    YawsDir = real_dir_path(?top_builddir),
 
     GC = yaws_config:make_default_gconf(false, "test"),
     GC = yaws:create_gconf([], "test"),
@@ -66,16 +64,9 @@ setup_default_gconf(_Config) ->
     {yaws_dir,    YDir} = get_gconf_attr(yaws_dir,    GC),
     {ebin_dir,    EDir} = get_gconf_attr(ebin_dir,    GC),
     {include_dir, IDir} = get_gconf_attr(include_dir, GC),
-    io:format("~p~n", [code:where_is_file("yaws.beam")]),
-    io:format("~p~n~p~n~p~n", [YawsDir, EbinDir, IncDir]),
-    io:format("~p~n~p~n~p~n", [YDir, EDir, IDir]),
-    YDir1 = real_dir_path(YDir),
-    EDir1 = real_dir_path(EDir),
-    IDir1 = real_dir_path(IDir),
-
-    ?assertEqual(YDir1, YawsDir),
-    ?assertEqual(EDir1, EbinDir),
-    ?assertEqual(IDir1, IncDir),
+    ?assertEqual(YawsDir, real_dir_path(YDir)),
+    ?assertEqual([filename:join(YDir, "examples/ebin")], EDir),
+    ?assertEqual([filename:join(YDir, "examples/include")], IDir),
 
     ?assertEqual({trace, false},  get_gconf_attr(trace, GC)),
     ?assertEqual({flags, Flags},  get_gconf_attr(flags, GC)),
@@ -142,13 +133,6 @@ check_gc_flags(Flag, Id, GConf0) ->
 
     {Flag,
      (not Val0 == ((Flags1 band Id) /= 0) andalso Flags2 == Flags0)}.
-
-yaws_dir() ->
-    filename:dirname(   %% yaws_dir/
-      filename:dirname( %% yaws_dir/testsuite
-        filename:absname(code:which(?MODULE))
-       )
-     ).
 
 real_dir_path(Path) ->
     {ok, CurCwd} = file:get_cwd(),

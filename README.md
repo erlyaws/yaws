@@ -87,6 +87,10 @@ or via rebar3:
 If using rebar3, you'll get a "local installation" that you can run
 via `rebar3 shell`.
 
+To run Common Test from a checkout, use `rebar3 ct` or, with an autotools
+build, `make check`. See [the test guide](test/README.md) for test selection,
+logs, and coverage.
+
 If using autotools, the build will be configured by default for installation
 under /usr/local. For more information about installation directories and
 other supported options, see the configure help. Useful options are:

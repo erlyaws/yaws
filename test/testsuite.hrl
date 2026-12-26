@@ -3,19 +3,24 @@
 -include("yaws.hrl").
 -include("yaws_api.hrl").
 
--define(top_srcdir,   "@abs_top_srcdir@").
--define(top_builddir, "@abs_top_builddir@").
--define(srcdir,       "@abs_top_srcdir@/src").
--define(ebindir,      "@abs_top_builddir@/ebin").
--define(ts_srcdir,    "@abs_top_srcdir@/test").
--define(ts_builddir,  "@abs_top_builddir@/test").
--define(wwwdir,       "@abs_top_srcdir@/www").
--define(ssldir,       "@abs_top_srcdir@/ssl").
--define(sslkeyfile,   "@abs_top_srcdir@/ssl/yaws-key.pem").
--define(sslcertfile,  "@abs_top_srcdir@/ssl/yaws-cert.pem").
+-ifdef(YAWS_TEST_ROOT).
+-define(top_srcdir,   ?YAWS_TEST_ROOT).
+-define(top_builddir, filename:dirname(filename:dirname(filename:absname(code:which(testsuite))))).
+-else.
+-include("testsuite_paths.hrl").
+-endif.
+
+-define(srcdir,       filename:join(?top_srcdir, "src")).
+-define(ebindir,      filename:join(?top_builddir, "ebin")).
+-define(ts_srcdir,    filename:join(?top_srcdir, "test")).
+-define(ts_builddir,  filename:join(?top_builddir, "test")).
+-define(wwwdir,       filename:join(?top_srcdir, "www")).
+-define(ssldir,       filename:join(?top_srcdir, "ssl")).
+-define(sslkeyfile,   filename:join(?ssldir, "yaws-key.pem")).
+-define(sslcertfile,  filename:join(?ssldir, "yaws-cert.pem")).
 
 -define(data_srcdir  (SuiteName), filename:join(?ts_srcdir,   atom_to_list(SuiteName) ++ "_data")).
--define(data_builddir(SuiteName), filename:join(?ts_builddir, atom_to_list(SuiteName) ++ "_data")).
+-define(data_builddir(SuiteName), filename:join([?top_builddir, ".ct-work", atom_to_list(SuiteName) ++ "_data"])).
 
 -define(templatedir(SuiteName), filename:join(?data_srcdir(SuiteName),   "templates")).
 -define(tempdir    (SuiteName), filename:join(?data_builddir(SuiteName), "temp")).

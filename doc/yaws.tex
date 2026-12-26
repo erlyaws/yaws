@@ -216,30 +216,29 @@ The \verb+make+ command will compile the \Yaws\  web server with the
 
 \end{itemize}
 
-Alternatively, you can compile \Yaws\  with \verb+rebar+ as follows:
+Alternatively, you can compile \Yaws\ with \verb+rebar3+ from the
+source directory:
 
 \begin{verbatim}
-# rebar get-deps compile
+$ rebar3 compile
 \end{verbatim}
 
 If you want to build with SOAP support, run the following command:
 
 \begin{verbatim}
-# YAWS_SOAP=1 rebar get-deps compile
+$ YAWS_SOAP=1 rebar3 compile
 \end{verbatim}
 
-To create a \Yaws\  release with \verb+reltool+, execute the following
-command:
+To build a \Yaws\ release that bundles the Erlang runtime, use the
+\verb+prod+ profile:
 
 \begin{verbatim}
-# rebar generate
+$ rebar3 as prod release
 \end{verbatim}
 
-Because it bundles Erlang/OTP and all of the application's dependencies,
-the generated release found in \verb+rel/+ is standalone and has no
-external requirements. A future release of \verb+rebar+ will allow you
-to create a slim release that doesn't bundle Erlang/OTP. This is not yet
-available.
+With the default build directory, the production release is written to
+\verb+_build/prod/rel/yaws/+. To build a development release that uses
+the installed Erlang runtime instead, run \verb+rebar3 release+.
 
 While developing a \Yaws\ site, it's typically most convenient to do a
 \verb+local+ install and run \Yaws\ as a non-privileged user using
@@ -248,6 +247,31 @@ While developing a \Yaws\ site, it's typically most convenient to do a
 # ./configure --prefix=/path/to/yaws && make install
 # /path/to/yaws/bin/yaws -i
 \end{verbatim}
+
+\subsection{Running the Test Suites}
+
+\Yaws\ uses Erlang/OTP's Common Test framework. With the build and test
+prerequisites listed in the top-level \verb+README.md+ installed,
+configure the checkout with Autotools, then run the full test suite
+from the top-level build directory:
+
+\begin{verbatim}
+$ make check
+\end{verbatim}
+
+Alternatively, run the same suites with \verb+rebar3+ from the root of
+the source checkout:
+
+\begin{verbatim}
+$ rebar3 ct
+\end{verbatim}
+
+\verb+rebar3+ builds what it needs to run the tests, so there is no need
+to run \verb+autoreconf+, \verb+./configure+ or \verb+make+ first. With
+the default build directory, the test report is at
+\verb+_build/test/logs/index.html+.
+
+See \verb+test/README.md+ for suite selection, coverage, and other options.
 
 \subsection{Configure}
 Let's take a look at the config file that gets written after a \verb+local+

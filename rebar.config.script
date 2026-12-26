@@ -119,4 +119,10 @@ Cfg1 = lists:keyreplace(erl_opts,   1, Cfg0, {erl_opts,   ErlOpts}),
 Cfg2 = lists:keyreplace(port_env,   1, Cfg1, {port_env,   PortEnv1}),
 Cfg3 = lists:keyreplace(port_specs, 1, Cfg2, {port_specs, PortSpecs}),
 
-Cfg3.
+Profiles = proplists:get_value(profiles, Cfg3),
+TestProfile = proplists:get_value(test, Profiles),
+TestErlOpts = [{d, 'YAWS_TEST_ROOT', filename:absname(Dir)} |
+               proplists:get_value(erl_opts, TestProfile)],
+TestProfile1 = lists:keyreplace(erl_opts, 1, TestProfile, {erl_opts, TestErlOpts}),
+lists:keyreplace(profiles, 1, Cfg3,
+                 {profiles, lists:keyreplace(test, 1, Profiles, {test, TestProfile1})}).

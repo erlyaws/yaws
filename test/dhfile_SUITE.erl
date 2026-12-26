@@ -28,6 +28,9 @@ init_per_suite(Config) ->
             [{ssl_version, SslVersion} | Config]
     end.
 
+end_per_suite(_Config) ->
+    ok.
+
 init_per_group(_Group, Config) ->
     Config.
 

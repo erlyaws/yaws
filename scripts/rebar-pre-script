@@ -41,7 +41,6 @@ if [ "$1" = clean ]; then
     rm -f ${YAWS_DIR}/src/mime_types.erl  \
        ${YAWS_DIR}/src/yaws_generated.erl \
        ${YAWS_DIR}/src/yaws_charset.hrl \
-       ${YAWS_DIR}/test/testsuite.hrl \
        ${YAWS_DIR}/scripts/gen-yaws-generated
     exit 0
 fi
@@ -128,15 +127,5 @@ else
     echo "--- Installing local config file at ${YAWS_ETCDIR}/yaws"
     keep_or_replace ${YAWS_ETCDIR}/yaws/yaws.conf $tmpgen
 fi
-
-## generate test suite files
-cd ${YAWS_DIR}/test
-srcdir=`echo "${YAWS_DIR}" | sed -e 's/\//\\\\\//g'`
-[ -n "${REBAR_BUILD_DIR}" ] && builddir="${REBAR_BUILD_DIR}" || builddir="${YAWS_DIR}"
-builddir=`echo "${builddir}" | sed -e 's/\//\\\\\//g'`
-tmpgen=`mktemp /tmp/${SCRIPT}.XXXXXX` || fail
-sed -e 's/@abs_top_srcdir@/'"${srcdir}"'/g' \
-    -e 's/@abs_top_builddir@/'"${builddir}"'/g' testsuite.hrl.in > $tmpgen || fail
-mv -f $tmpgen testsuite.hrl || fail
 
 exit 0

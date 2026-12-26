@@ -16,7 +16,7 @@ jobs:
     name: Check on OTP-${{matrix.otp}}
     strategy:
       fail-fast: false
-      matrix:
+      matrix: &otp-matrix
         otp:
           - "29.2"
           - "29.1"
@@ -77,3 +77,44 @@ jobs:
       # - name: Run dialyzer
       #   run: |
       #     make dialyzer
+
+  rebar3-ct:
+    name: Rebar3 Common Test on OTP-${{matrix.otp}}
+    strategy:
+      fail-fast: false
+      matrix: *otp-matrix
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v6
+
+      - uses: erlef/setup-beam@v1
+        with:
+          otp-version: ${{matrix.otp}}
+          rebar3-version: ${{ (startsWith(matrix.otp, '28.') || startsWith(matrix.otp, '29.')) && '3.27.0' || '3.24.0' }}
+          version-type: strict
+
+      - name: Install Build and Test Dependencies
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          sudo apt-get update
+          sudo apt-get -y install build-essential libpam0g-dev openssl wget curl cadaver
+      - name: Run Common Test
+        run: |
+          rebar3 version
+          rebar3 ct --readable false
+      - name: Check for Crash Dumps
+        if: ${{ !cancelled() }}
+        run: |
+          if [[ -n $(find . -name erl_crash.dump -print) ]]; then
+            echo 'FAILED: erl_crash.dump file found'
+            exit 1
+          fi
+      - name: Upload Common Test Logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: rebar3-ct-otp-${{matrix.otp}}
+          path: |
+            _build/test/logs/
+            **/erl_crash.dump

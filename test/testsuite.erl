@@ -575,7 +575,8 @@ pre_init_per_suite(SuiteName, Config, State) ->
 
     Config1 = [{yaws_ports, State#ct_state.private_ports}|Config],
 
-    ?assertEqual(ok, create_tmpdir(SuiteName)),
+    ok = prepare_suite_dir(SuiteName),
+    ok = compile_fixtures(SuiteName),
     ?assertEqual(ok, parse_templates(SuiteName, Config1)),
 
     {Config1, State#ct_state{current_suite=#suite_state{name=SuiteName}}}.
@@ -622,7 +623,7 @@ pre_init_per_testcase(TestcaseName, Config, State) ->
     ?LOG("        ~-50s", [io_lib:format("~p...", [TestcaseName])]),
     {Config, State}.
 
-post_init_per_testcase(_TestcaseName, Config, Return, State) ->
+post_init_per_testcase(_TestcaseName, _Config, Return, State) ->
     Suite = State#ct_state.current_suite,
     Red   = ?GET_ENV("RED_COLOR"),
     Std   = ?GET_ENV("STD_COLOR"),
@@ -642,7 +643,7 @@ post_init_per_testcase(_TestcaseName, Config, Return, State) ->
                    _ ->
                        Suite
                end,
-    {Config, State#ct_state{current_suite=NewSuite}}.
+    {Return, State#ct_state{current_suite=NewSuite}}.
 
 
 post_end_per_testcase(_TestcaseName, _Config, Return, State) ->
@@ -672,8 +673,33 @@ post_end_per_testcase(_TestcaseName, _Config, Return, State) ->
 
 
 %%====================================================================
-create_tmpdir(SuiteName) ->
+prepare_suite_dir(SuiteName) ->
+    Dir = ?data_builddir(SuiteName),
+    case file:del_dir_r(Dir) of
+        ok -> ok;
+        {error, enoent} -> ok;
+        {error, Reason} -> ct:fail({suite_directory, Dir, Reason})
+    end,
     create_dir(?tempdir(SuiteName)).
+
+compile_fixtures(SuiteName) ->
+    Sources = filelib:wildcard(filename:join(?data_srcdir(SuiteName), "*.erl")),
+    Options = [report, warnings_as_errors, nowarn_export_all, debug_info,
+               {i, filename:join(?top_srcdir, "include")},
+               {i, filename:join(?top_builddir, "include")},
+               {outdir, ?data_builddir(SuiteName)} | fixture_defines()],
+    lists:foreach(fun(Source) ->
+                          case compile:file(Source, Options) of
+                              {ok, _Module} -> ok;
+                              error -> ct:fail({fixture_compile_failed, Source})
+                          end
+                  end, Sources).
+
+-ifdef(DETERMINISTIC).
+fixture_defines() -> [{d, 'DETERMINISTIC'}].
+-else.
+fixture_defines() -> [].
+-endif.
 
 parse_templates(SuiteName, Config) ->
     Tmpldir = ?templatedir(SuiteName),
@@ -724,9 +750,9 @@ parse_templates(SuiteName, [SrcFile|Rest], Tmpldir, Tmpdir, Config) ->
 
 
 unload_suite_modules(SuiteName) ->
-    Dir = ?data_builddir(SuiteName),
+    Dir = filename:split(?data_builddir(SuiteName)),
     lists:foreach(fun(P) ->
-                          case lists:prefix(Dir, filename:absname(P)) of
+                          case lists:prefix(Dir, filename:split(filename:absname(P))) of
                               true  -> code:del_path(P);
                               false -> ok
                           end
@@ -735,8 +761,8 @@ unload_suite_modules(SuiteName) ->
     lists:foreach(fun({_, preloaded}) -> ok;
                      ({_, cover_compiled}) -> ok;
                      ({Mod,File}) ->
-                          case lists:prefix(Dir, filename:absname(File)) of
-                              true  -> code:purge(Mod), code:delete(Mod);
+                          case lists:prefix(Dir, filename:split(filename:absname(File))) of
+                              true  -> code:purge(Mod), code:delete(Mod), code:purge(Mod);
                               false -> ok
                           end
                   end, code:all_loaded()),

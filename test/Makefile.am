@@ -7,10 +7,7 @@ SUITE_MODULES = $(SUITE_MODULES_BLA:@srcdir@/%=%)
 
 SUITE_MODULES_DATADIR = $(wildcard @srcdir@/*_SUITE_data)
 
-SUITE_MODULES_DATADIR_MODS_BLA = $(wildcard @srcdir@/*_SUITE_data/*.erl)
-SUITE_MODULES_DATADIR_MODS = $(SUITE_MODULES_DATADIR_MODS_BLA:@srcdir@/%=%)
-
-MODULES = $(SUITE_MODULES) $(SUITE_MODULES_DATADIR_MODS) testsuite.erl
+MODULES = $(SUITE_MODULES) testsuite.erl
 
 EBIN_DIR=@top_builddir@/test
 EBIN_FILES=$(MODULES:%.erl=$(EBIN_DIR)/%.beam)
@@ -30,15 +27,14 @@ USE_COVER    = no
 USE_DEBUGGER = no
 TRACES       =
 
-EXTRA_DIST = $(MODULES) $(SUITE_MODULES_DATADIR)
+EXTRA_DIST = $(MODULES) testsuite.hrl README.md $(SUITE_MODULES_DATADIR)
 
 
 all-local: $(EBIN_FILES)
 
 clean-local:
 	$(AM_V_at)rm -fr $(EBIN_FILES) $(LOG_DIR)
-	$(AM_V_at)rm -fr $(wildcard @builddir@/*_SUITE_data/temp)
-	$(AM_V_at)find @builddir@/*_SUITE_data -type d  -empty -delete 2>/dev/null || true
+	$(AM_V_at)rm -fr @top_builddir@/.ct-work
 
 $(EBIN_DIR)/%.beam: %.erl
 	$(AM_V_at)$(MKDIR_P) $(shell dirname $@)
