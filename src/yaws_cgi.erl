@@ -58,6 +58,8 @@ send_clidata(WorkerPid, Data) ->
 
 get_from_worker(Arg, WorkerPid) ->
     case get_resp(WorkerPid) of
+        {failure, bad_env} ->
+            [{status, 400}];
         {failure, Reason} ->
             [{status, 500}, {html, io_lib:format("CGI failure: ~p", [Reason])}];
         {Headers, Data} ->
@@ -373,6 +375,33 @@ build_env(Arg, Scriptfilename, Pathinfo, ExtraEnv, SC) ->
           )) ++
         Extra_CGI_Vars.
 
+%% Used by all workers. If the environment contains a NUL character, the
+%% program is not started: drop the client data and let the parent answer 400.
+checked_env(Parent, Arg, Scriptfilename, Pathinfo, ExtraEnv, SC) ->
+    Env = build_env(Arg, Scriptfilename, Pathinfo, ExtraEnv, SC),
+    case has_nul(Env) of
+        true  -> refuse_request(Parent, monitor(process, Parent));
+        false -> Env
+    end.
+
+has_nul(0)                   -> true;
+has_nul({K,V})               -> has_nul(K) orelse has_nul(V);
+has_nul(L) when is_list(L)   -> lists:any(fun has_nul/1, L);
+has_nul(B) when is_binary(B) -> binary:match(B, <<0>>) =/= nomatch;
+has_nul(_)                   -> false.
+
+refuse_request(Parent, Ref) ->
+    receive
+        {Parent, clidata, _} ->
+            Parent ! {self(), clidata_receipt},
+            refuse_request(Parent, Ref);
+        {'DOWN', Ref, process, Parent, _} ->
+            exit(normal);
+        {Parent, end_of_clidata} ->
+            Parent ! {self(), failure, bad_env},
+            exit(normal)
+    end.
+
 other_headers(Headers) ->
     lists:filtermap(
             fun({http_header,_,Var,_,Val}) ->
@@ -565,7 +594,7 @@ cgi_worker(Parent, Arg, Exefilename, Scriptfilename, Pathinfo, ExtraEnv0, SC) ->
                                  {K, binary_to_list(V)};
                             (KV) -> KV
                          end, ExtraEnv0),
-    Env = build_env(Arg, Scriptfilename, Pathinfo, ExtraEnv, SC),
+    Env = checked_env(Parent, Arg, Scriptfilename, Pathinfo, ExtraEnv, SC),
     ?Debug("~p~n", [Env]),
     CGIPort = open_port({spawn, Exefilename},
                         [{env, Env},
@@ -885,7 +914,8 @@ fcgi_worker(ParentPid, Role, Arg, GlobalConf, ServerConf, Options) ->
     PathInfo = get_opt(path_info, Options, Arg#arg.pathinfo),
     ScriptFileName = Arg#arg.fullpath,
     ExtraEnv = get_opt(extra_env, Options, []),
-    Env = build_env(Arg, ScriptFileName, PathInfo, ExtraEnv, ServerConf),
+    Env = checked_env(ParentPid, Arg, ScriptFileName, PathInfo, ExtraEnv,
+                      ServerConf),
     TraceProtocol = get_opt(trace_protocol, Options,
                             ?sc_fcgi_trace_protocol(ServerConf)),
     LogAppError = get_opt(log_app_error, Options,

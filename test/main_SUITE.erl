@@ -44,6 +44,7 @@ all() ->
      expires,
      reentrant,
      cgi_redirect,
+     cgi_bad_env,
      cgi_sanitize,
      php_handler,
      arg_rewrite_rewrite,
@@ -984,6 +985,23 @@ reentrant(Config) ->
     ?assertEqual("true",       proplists:get_value("x-delayed-header", Hdrs)),
 
     ok.
+
+cgi_bad_env(Config) ->
+    Port = testsuite:get_yaws_port(1, Config),
+    Headers = [{"Host", "127.0.0.1:" ++ integer_to_list(Port)}],
+    {ok, Sock} = gen_tcp:connect("127.0.0.1", Port, [binary, {active, false}]),
+    try
+        ok = testsuite:send_http_request(Sock, {post, "/bad_env.yaws", "HTTP/1.1"},
+                                         [{"Content-Length", "4"} | Headers], <<"test">>),
+        ?assertMatch({ok, {{_,400,_}, _, _}},
+                     testsuite:receive_http_response(post, Sock, 5000)),
+        ok = testsuite:send_http_request(Sock, {get, "/hello.txt", "HTTP/1.1"},
+                                         Headers),
+        ?assertMatch({ok, {{_,200,_}, _, _}},
+                     testsuite:receive_http_response(get, Sock, 5000))
+    after
+        gen_tcp:close(Sock)
+    end.
 
 cgi_redirect(Config) ->
     Port = testsuite:get_yaws_port(1, Config),

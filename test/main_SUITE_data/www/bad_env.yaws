@@ -1,0 +1,5 @@
+<erl>
+out(Arg) ->
+    Script = filename:join([Arg#arg.docroot, "cgi-bin", "redirect_test.cgi"]),
+    yaws_cgi:call_cgi(Arg, undefined, Script, undefined, [{"TEST", <<0>>}]).
+</erl>
