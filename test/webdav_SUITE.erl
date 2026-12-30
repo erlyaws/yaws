@@ -9,6 +9,7 @@
 all() ->
     [
      webdav,
+     reject_doctype,
      reject_entity
     ].
 
@@ -39,11 +40,13 @@ init_per_group(_Group, Config) ->
 end_per_group(_Group, _Config) ->
     ok.
 
-init_per_testcase(_Test, Config) ->
+init_per_testcase(webdav, Config) ->
     case os:find_executable("cadaver") of
         false -> {skip, "cadaver not found"};
         _ -> Config
-    end.
+    end;
+init_per_testcase(_Test, Config) ->
+    Config.
 
 end_per_testcase(_Test, _Config) ->
     ok.
@@ -52,6 +55,29 @@ end_per_testcase(_Test, _Config) ->
 webdav(_Config) ->
     Script = filename:join(?tempdir(?MODULE), "davtest"),
     ?assertCmdStatus(0, "sh "++Script),
+    ok.
+
+reject_doctype(Config) ->
+    Port = testsuite:get_yaws_port(1, Config),
+    Url = testsuite:make_url(http, "127.0.0.1", Port, "/"),
+    Headers = [{"Depth", "0"}],
+    Prolog = "<?xml version='1.0'?>\n<!-- DAV -->\n",
+    Root = "<propfind xmlns='DAV:'><allprop/></propfind>",
+    XML = Prolog ++ "<!DOCTYPE propfind>" ++ Root,
+    UTF16 = unicode:characters_to_binary([16#FEFF | XML], unicode, utf16),
+    lists:foreach(
+      fun(Body) ->
+              ?assertMatch({ok, {{_,400,_}, _, _}},
+                           testsuite:http_req(propfind, Url, Headers, Body))
+      end, [XML, UTF16]),
+    %% Literal text in a comment is not a declaration.
+    Valid = Prolog ++ "<!-- <!DOCTYPE propfind> -->" ++ Root,
+    Valid16 = unicode:characters_to_binary([16#FEFF | Valid], unicode, utf16),
+    lists:foreach(
+      fun(Body) ->
+              ?assertMatch({ok, {{_,207,_}, _, _}},
+                           testsuite:http_req(propfind, Url, Headers, Body))
+      end, [Valid, Valid16]),
     ok.
 
 %% This test ensure Yaws avoids processing external entities, which

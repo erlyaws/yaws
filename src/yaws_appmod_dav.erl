@@ -1175,8 +1175,36 @@ fetch_resource(_Res, State) ->
 
 %% TODO convert this to use xmerl_sax_parser instead
 parse_xml(XML) ->
+    %% Use the scanner's encoding detection before checking the prolog.
+    %% Older xmerl releases have no allow_entities option.
+    {_, _, Chars} = xmerl_lib:detect_charset(XML),
+    ok = check_prolog(Chars),
     xmerl_scan:string(XML, [{namespace_conformant, true},
                             {fetch_fun, fun fetch_resource/2}]).
+
+%% Allow comments and processing instructions before the root element,
+%% but reject DTDs before xmerl can process any declarations.
+check_prolog([C|Rest]) when C == $\s; C == $\t; C == $\n; C == $\r ->
+    check_prolog(Rest);
+check_prolog("<?" ++ Rest) ->
+    skip_prolog_item(Rest, "?>");
+check_prolog("<!--" ++ Rest) ->
+    skip_prolog_item(Rest, "-->");
+check_prolog("<!" ++ _) ->
+    throw(400);
+check_prolog("<" ++ _) ->
+    ok;
+check_prolog(_) ->
+    throw(400).
+
+skip_prolog_item("?>" ++ Rest, "?>") ->
+    check_prolog(Rest);
+skip_prolog_item("-->" ++ Rest, "-->") ->
+    check_prolog(Rest);
+skip_prolog_item([_|Rest], End) ->
+    skip_prolog_item(Rest, End);
+skip_prolog_item([], _) ->
+    throw(400).
 
 %% Parameter is always list
 parse_propfind([]) -> [allprop]; % RFC4918: no body then allprop, is [] no body?
