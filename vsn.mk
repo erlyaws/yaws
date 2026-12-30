@@ -1,1 +1,1 @@
-YAWS_VSN=2.4.0
+YAWS_VSN=2.4.1
